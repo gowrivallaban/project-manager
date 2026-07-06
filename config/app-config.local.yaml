@@ -1,0 +1,140 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# Project Manager Portal — LOCAL profile (Docker Desktop, no AWS required)
+# Every option the app exposes is configured here. Changes require a backend
+# restart (the file is loaded once at startup and validated; bad values fail
+# fast with a clear error). Secrets are NEVER stored here — fields ending in
+# *_env name the environment variable that holds the secret.
+# ─────────────────────────────────────────────────────────────────────────────
+
+app:
+  name: "Project Manager Portal"
+  company_name: "Acme Corp"
+  env: local
+
+auth:
+  token_expiry_hours: 12          # JWT lifetime; secret comes from JWT_SECRET env
+
+# Order defines RAG sort order (worst first) and drives badges/charts.
+rag_statuses:
+  - { value: red,   label: "Red - At risk",        color: "#e5484d" }
+  - { value: amber, label: "Amber - Not on track", color: "#f5a623" }
+  - { value: green, label: "Green - On track",     color: "#30a46c" }
+
+meeting_frequencies: [daily, weekly, bi-weekly, monthly, quarterly]
+
+diagram_levels:
+  - { value: C1, label: "C1 - System Context" }
+  - { value: C2, label: "C2 - Container" }
+  - { value: C3, label: "C3 - Component" }
+  - { value: C4, label: "C4 - Code" }
+
+# Manual-mode completion mapping for deliverables/epics (used when Jira is off
+# or a row has no jira_key). percent drives the landing-page tracker.
+epic_statuses:
+  - { value: not_started, label: "Not Started", percent: 0 }
+  - { value: in_progress, label: "In Progress", percent: 50 }
+  - { value: done,        label: "Done",        percent: 100 }
+
+action_item_statuses: [open, in_progress, done]
+risk_kinds: [risk, blocker, issue]
+risk_statuses: [open, in_progress, mitigated, closed]
+risk_severities: [low, medium, high, critical]
+milestone_statuses: [planned, in_progress, done, slipped]
+
+# Left-hand menu per project: label, order and visibility are YAML-driven.
+sections:
+  - { key: overview,              label: "Overview",              order: 1, enabled: true }
+  - { key: impacted_applications, label: "Impacted Applications", order: 2, enabled: true }
+  - { key: meetings,              label: "Project Meetings",      order: 3, enabled: true }
+  - { key: solution_intents,      label: "Solution Intents",      order: 4, enabled: true }
+  - { key: risks,                 label: "Risks & Blockers",      order: 5, enabled: true }
+  - { key: milestones,            label: "Milestones",            order: 6, enabled: true }
+  - { key: status_log,            label: "Status Log",            order: 7, enabled: true }
+  - { key: executive,             label: "Executive Updates",     order: 8, enabled: true }
+  - { key: audit,                 label: "Change History",        order: 9, enabled: true }
+
+landing:
+  sort_options:
+    - { value: created_at,   label: "Date Created" }
+    - { value: go_live_date, label: "Go-Live Date" }
+    - { value: rag_status,   label: "RAG Status" }
+  default_sort: { value: created_at, order: desc }
+
+storage:
+  mode: local                     # local | s3  (local profile keeps files on disk)
+  local:
+    base_path: /data/uploads      # docker volume mount
+  s3:
+    bucket: pm-portal-artifacts   # used only when mode: s3 (credentials via IAM/env)
+    region: us-east-1
+  # Upload key prefix by file extension — "bucket by file type".
+  file_type_prefixes:
+    default: other
+    png: diagrams/images
+    jpg: diagrams/images
+    jpeg: diagrams/images
+    svg: diagrams/images
+    drawio: diagrams/source
+    pdf: documents/pdf
+    pptx: documents/slides
+    docx: documents/word
+    xlsx: documents/sheets
+  max_upload_mb: 25
+  allowed_extensions: [png, jpg, jpeg, svg, pdf, drawio, pptx, xlsx, docx]
+
+jira:
+  enabled: false                  # local profile: manual progress from epic_statuses
+  base_url: "https://your-org.atlassian.net"
+  email: "svc-pm-portal@example.com"
+  api_token_env: JIRA_API_TOKEN
+  browse_url_template: "{base_url}/browse/{key}"
+  completion_method: status_category   # status_category | story_points
+  story_points_field: customfield_10016
+  epic_jql_template: 'parent = "{epic_key}"'   # company-managed: '"Epic Link" = "{epic_key}"'
+  cache_ttl_seconds: 300
+  request_timeout_seconds: 10
+
+ai:
+  enabled: true                   # chat still hides itself if the active key env is unset
+  provider: anthropic             # anthropic | openai | gemini
+  providers:
+    anthropic: { model: claude-opus-4-8,      api_key_env: ANTHROPIC_API_KEY }
+    openai:    { model: gpt-5.1,              api_key_env: OPENAI_API_KEY }
+    gemini:    { model: gemini-3-pro-preview, api_key_env: GEMINI_API_KEY }
+  max_tokens: 8192
+  write_actions_enabled: true     # master switch for AI write tools (admin + confirm only)
+  system_prompt: |
+    You are the Project Portal assistant for {company_name}. Today is {today}.
+    You help project managers understand and manage their portfolio using the provided tools.
+    The current user has the '{role}' role.
+    Ground every answer in tool results - never invent project data. When you list projects,
+    risks or milestones, include names, statuses and key dates. Keep answers concise and
+    skimmable; use short bullet lists where they help.
+    {project_context}
+  suggestions:
+    - "Which projects are at risk?"
+    - "What's overdue across all projects?"
+    - "Give me an executive summary of the portfolio"
+
+email:
+  # How an employee ID becomes a mailto: address.
+  address_pattern: "{employee_id}@example.com"
+  # Page-context-aware templates; placeholders are filled client-side.
+  templates:
+    default:
+      subject: "[{project_name}] Question regarding {section}"
+      body: "Hi {employee_name},\n\nRegarding project {project_name} ({section}):\n\n"
+    risk:
+      subject: "[{project_name}] Risk/Blocker: {item_title}"
+      body: "Hi {employee_name},\n\nFollowing up on '{item_title}' (due {due_date}, status: {status}). Could you share the latest state and anything you need to close it?\n\nThanks,\n"
+    action_item:
+      subject: "[{project_name}] Action item due {due_date}"
+      body: "Hi {employee_name},\n\nChecking in on the action item: '{item_title}' (due {due_date}). Is it on track?\n\nThanks,\n"
+    project_contact:
+      subject: "[{project_name}] Project query"
+      body: "Hi {employee_name},\n\n"
+
+exports:
+  formats: [pdf, excel]
+  pdf_footer: "Confidential - {company_name}"
+  logo_path: null

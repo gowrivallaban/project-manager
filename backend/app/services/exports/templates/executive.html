@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block content %}
+<div>
+  <span class="kpi"><span class="n">{{ ex.completion.percent }}%</span><br /><span class="l">Completion ({{ ex.completion.source }})</span></span>
+  <span class="kpi"><span class="n">{{ ex.risks_summary.open }}</span><br /><span class="l">Open risks</span></span>
+  <span class="kpi"><span class="n">{{ ex.milestones|length }}</span><br /><span class="l">Milestones</span></span>
+  <span class="kpi"><span class="n">{{ ex.overdue_action_items|length }}</span><br /><span class="l">Overdue items</span></span>
+  <span class="kpi"><span class="n">{{ ex.meetings_count }}</span><br /><span class="l">Meetings</span></span>
+</div>
+
+<p>
+  <strong>RAG status:</strong>
+  <span class="rag" style="background: {{ rag_color }}">{{ rag_label }}</span>
+  &nbsp; <strong>Go-live:</strong> {{ ex.generated_snapshot.go_live_date or "—" }}
+</p>
+
+{% if completion_chart %}<h2>Work completion</h2><img class="chart" src="{{ completion_chart }}" />{% endif %}
+{% if rag_chart %}<h2>RAG trend</h2><img class="chart" src="{{ rag_chart }}" />{% endif %}
+{% if risk_chart %}<h2>Risk breakdown</h2><img class="chart" src="{{ risk_chart }}" />{% endif %}
+
+<h2>Milestones</h2>
+{% if ex.milestones %}
+<table>
+  <thead><tr><th>Milestone</th><th>Start</th><th>Due</th><th>Status</th></tr></thead>
+  <tbody>
+    {% for m in ex.milestones %}
+    <tr><td>{{ m.title }}</td><td>{{ m.start_date or "—" }}</td><td>{{ m.due_date }}</td><td>{{ m.status }}</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}<p>No milestones.</p>{% endif %}
+
+{% if ex.overdue_action_items %}
+<h2>Overdue action items</h2>
+<table>
+  <thead><tr><th>Item</th><th>Meeting</th><th>Due</th></tr></thead>
+  <tbody>
+    {% for it in ex.overdue_action_items %}
+    <tr><td>{{ it.description }}</td><td>{{ it.meeting }}</td><td>{{ it.due_date }}</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+
+<h2>Impacted applications</h2>
+{% if ex.impacted_apps %}
+<table>
+  <thead><tr><th>Product</th><th>SEAL ID</th></tr></thead>
+  <tbody>
+    {% for a in ex.impacted_apps %}<tr><td>{{ a.product_name }}</td><td>{{ a.seal_id }}</td></tr>{% endfor %}
+  </tbody>
+</table>
+{% else %}<p>No impacted applications.</p>{% endif %}
+{% endblock %}

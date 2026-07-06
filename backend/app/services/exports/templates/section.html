@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>{{ section_title }}</h2>
+{% if rows %}
+<table>
+  <thead>
+    <tr>
+      {% for col in rows[0].keys() %}<th>{{ col }}</th>{% endfor %}
+    </tr>
+  </thead>
+  <tbody>
+    {% for row in rows %}
+    <tr>
+      {% for col in rows[0].keys() %}<td>{{ row[col] if row[col] is not none else "" }}</td>{% endfor %}
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p>(no data)</p>
+{% endif %}
+
+{% if deliverables %}
+<h2>Deliverables &amp; Epics</h2>
+<table>
+  <thead><tr>{% for col in deliverables[0].keys() %}<th>{{ col }}</th>{% endfor %}</tr></thead>
+  <tbody>
+    {% for row in deliverables %}
+    <tr>{% for col in deliverables[0].keys() %}<td>{{ row[col] }}</td>{% endfor %}</tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% endblock %}

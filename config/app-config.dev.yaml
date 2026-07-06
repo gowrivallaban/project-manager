@@ -1,0 +1,132 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# Project Manager Portal — DEV profile (prod-like: AWS ECS + RDS + S3)
+# Same schema as app-config.local.yaml with all options ON:
+# S3 storage, live Jira tracker, AI assistant. Secrets come from env vars /
+# Secrets Manager / the ECS task role — never from this file.
+# ─────────────────────────────────────────────────────────────────────────────
+
+app:
+  name: "Project Manager Portal"
+  company_name: "Acme Corp"
+  env: dev
+
+auth:
+  token_expiry_hours: 12
+
+rag_statuses:
+  - { value: red,   label: "Red - At risk",        color: "#e5484d" }
+  - { value: amber, label: "Amber - Not on track", color: "#f5a623" }
+  - { value: green, label: "Green - On track",     color: "#30a46c" }
+
+meeting_frequencies: [daily, weekly, bi-weekly, monthly, quarterly]
+
+diagram_levels:
+  - { value: C1, label: "C1 - System Context" }
+  - { value: C2, label: "C2 - Container" }
+  - { value: C3, label: "C3 - Component" }
+  - { value: C4, label: "C4 - Code" }
+
+epic_statuses:
+  - { value: not_started, label: "Not Started", percent: 0 }
+  - { value: in_progress, label: "In Progress", percent: 50 }
+  - { value: done,        label: "Done",        percent: 100 }
+
+action_item_statuses: [open, in_progress, done]
+risk_kinds: [risk, blocker, issue]
+risk_statuses: [open, in_progress, mitigated, closed]
+risk_severities: [low, medium, high, critical]
+milestone_statuses: [planned, in_progress, done, slipped]
+
+sections:
+  - { key: overview,              label: "Overview",              order: 1, enabled: true }
+  - { key: impacted_applications, label: "Impacted Applications", order: 2, enabled: true }
+  - { key: meetings,              label: "Project Meetings",      order: 3, enabled: true }
+  - { key: solution_intents,      label: "Solution Intents",      order: 4, enabled: true }
+  - { key: risks,                 label: "Risks & Blockers",      order: 5, enabled: true }
+  - { key: milestones,            label: "Milestones",            order: 6, enabled: true }
+  - { key: status_log,            label: "Status Log",            order: 7, enabled: true }
+  - { key: executive,             label: "Executive Updates",     order: 8, enabled: true }
+  - { key: audit,                 label: "Change History",        order: 9, enabled: true }
+
+landing:
+  sort_options:
+    - { value: created_at,   label: "Date Created" }
+    - { value: go_live_date, label: "Go-Live Date" }
+    - { value: rag_status,   label: "RAG Status" }
+  default_sort: { value: created_at, order: desc }
+
+storage:
+  mode: s3                        # dev: artifacts in S3, keyed by file type
+  local:
+    base_path: /data/uploads
+  s3:
+    bucket: pm-portal-artifacts   # credentials via ECS task role (or AWS_* env locally)
+    region: us-east-1
+  file_type_prefixes:
+    default: other
+    png: diagrams/images
+    jpg: diagrams/images
+    jpeg: diagrams/images
+    svg: diagrams/images
+    drawio: diagrams/source
+    pdf: documents/pdf
+    pptx: documents/slides
+    docx: documents/word
+    xlsx: documents/sheets
+  max_upload_mb: 25
+  allowed_extensions: [png, jpg, jpeg, svg, pdf, drawio, pptx, xlsx, docx]
+
+jira:
+  enabled: true                   # dev: live tracker (degrades to manual on failure)
+  base_url: "https://your-org.atlassian.net"
+  email: "svc-pm-portal@example.com"
+  api_token_env: JIRA_API_TOKEN
+  browse_url_template: "{base_url}/browse/{key}"
+  completion_method: status_category
+  story_points_field: customfield_10016
+  epic_jql_template: 'parent = "{epic_key}"'
+  cache_ttl_seconds: 300
+  request_timeout_seconds: 10
+
+ai:
+  enabled: true
+  provider: anthropic
+  providers:
+    anthropic: { model: claude-opus-4-8,      api_key_env: ANTHROPIC_API_KEY }
+    openai:    { model: gpt-5.1,              api_key_env: OPENAI_API_KEY }
+    gemini:    { model: gemini-3-pro-preview, api_key_env: GEMINI_API_KEY }
+  max_tokens: 8192
+  write_actions_enabled: true
+  system_prompt: |
+    You are the Project Portal assistant for {company_name}. Today is {today}.
+    You help project managers understand and manage their portfolio using the provided tools.
+    The current user has the '{role}' role.
+    Ground every answer in tool results - never invent project data. When you list projects,
+    risks or milestones, include names, statuses and key dates. Keep answers concise and
+    skimmable; use short bullet lists where they help.
+    {project_context}
+  suggestions:
+    - "Which projects are at risk?"
+    - "What's overdue across all projects?"
+    - "Give me an executive summary of the portfolio"
+
+email:
+  address_pattern: "{employee_id}@example.com"
+  templates:
+    default:
+      subject: "[{project_name}] Question regarding {section}"
+      body: "Hi {employee_name},\n\nRegarding project {project_name} ({section}):\n\n"
+    risk:
+      subject: "[{project_name}] Risk/Blocker: {item_title}"
+      body: "Hi {employee_name},\n\nFollowing up on '{item_title}' (due {due_date}, status: {status}). Could you share the latest state and anything you need to close it?\n\nThanks,\n"
+    action_item:
+      subject: "[{project_name}] Action item due {due_date}"
+      body: "Hi {employee_name},\n\nChecking in on the action item: '{item_title}' (due {due_date}). Is it on track?\n\nThanks,\n"
+    project_contact:
+      subject: "[{project_name}] Project query"
+      body: "Hi {employee_name},\n\n"
+
+exports:
+  formats: [pdf, excel]
+  pdf_footer: "Confidential - {company_name}"
+  logo_path: null

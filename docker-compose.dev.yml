@@ -1,0 +1,31 @@
+# dev mode smoke-test — runs the prod-like images locally against real AWS/RDS.
+# Requires a real DATABASE_URL and (for S3/Jira/AI) the matching credentials in .env.
+# On ECS these same images run with secrets injected from SSM and an IAM task role.
+services:
+  backend:
+    build: ./backend
+    environment:
+      APP_ENV: dev
+      CONFIG_DIR: /config
+      DATABASE_URL: ${DATABASE_URL:?dev mode needs a real DATABASE_URL}
+      JWT_SECRET: ${JWT_SECRET:?dev mode needs a real JWT_SECRET}
+      FIRST_ADMIN_USERNAME: ${FIRST_ADMIN_USERNAME:-admin}
+      FIRST_ADMIN_PASSWORD: ${FIRST_ADMIN_PASSWORD:?dev mode needs FIRST_ADMIN_PASSWORD}
+      JIRA_API_TOKEN: ${JIRA_API_TOKEN:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      AWS_DEFAULT_REGION: ${AWS_DEFAULT_REGION:-us-east-1}
+    volumes:
+      - ./config:/config:ro
+    ports:
+      - "8000:8000"
+
+  frontend:
+    build: ./frontend
+    depends_on:
+      - backend
+    ports:
+      - "8080:80"
